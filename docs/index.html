@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Which Content Pages Should Editors Refresh First? — FlyRank ML Internship Research Paper</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --card: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+      color: var(--fg);
+      background: var(--bg);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+      margin: 0 0 0.5rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      margin: 0;
+    }
+    h2 {
+      font-size: 1.35rem;
+      margin-top: 2.25rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.35rem;
+    }
+    .abstract {
+      background: var(--card);
+      border-left: 4px solid var(--accent);
+      padding: 1rem 1.25rem;
+      margin: 1.5rem 0;
+      border-radius: 4px;
+    }
+    .abstract strong {
+      display: block;
+      margin-bottom: 0.35rem;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+    figure {
+      margin: 1.75rem 0;
+      text-align: center;
+    }
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    figcaption {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.5rem;
+      text-align: left;
+    }
+    ul, ol { padding-left: 1.35rem; }
+    li { margin-bottom: 0.4rem; }
+    code {
+      background: #f1f5f9;
+      padding: 0.12rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Which Content Pages Should Editors Refresh First?</h1>
+      <p class="subtitle">Applied Search Intelligence · FlyRank ML Internship Capstone</p>
+    </header>
+
+    <section class="abstract">
+      <strong>Abstract</strong>
+      Editorial and SEO teams have limited weekly bandwidth and must decide which existing content pages to refresh before organic visibility erodes further. Using 30,000 anonymized content items across 32 clients from the FlyRank ML Internship trailing-90-day search and analytics dataset, we frame content refresh prioritization as a binary classification and probability-ranking task. We compare a transparent hand-written SEO rule baseline against Logistic Regression and a HistGradientBoostingClassifier under a strict client-grouped holdout split (<code>GroupShuffleSplit</code> on <code>client_id</code>) with zero-leakage feature engineering. On held-out clients, gradient boosting outperforms the hand-rule baseline on both ROC-AUC and top-100 precision while remaining grounded in interpretable search and engagement signals. These results provide directional decision-support for weekly editorial triage rather than causal proof of future ranking changes.
+    </section>
+
+    <h2>1. Introduction &amp; Problem Statement</h2>
+    <p>
+      Every week, content teams face a prioritization bottleneck: hundreds of published pages show mixed search and engagement signals, but editors can only refresh a small top-K subset. Flagging a healthy page wastes editorial hours, while missing a high-impression declining page allows organic clicks to decay unaddressed.
+    </p>
+
+    <h2>2. Data</h2>
+    <p>
+      This study uses the public-safe FlyRank ML Internship starter release (<code>content_refresh_anonymized.csv</code>), containing <strong>30,000 pseudonymized content items</strong> across <strong>32 clients</strong> and 44 columns of trailing-90-day Google Search Console (GSC), Google Analytics 4 (GA4), and content metadata.
+    </p>
+    <ul>
+      <li><strong>Excluded for target leakage:</strong> <code>trend_direction</code> and <code>trend_pct</code>, because <code>is_declining_label</code> is derived directly from them.</li>
+      <li><strong>Excluded for generalization &amp; privacy:</strong> <code>content_id</code> and <code>client_id</code> are pseudonymized identifiers used only for grain checks and client-grouped splitting, never as model features. No client names, URLs, or raw queries appear anywhere.</li>
+    </ul>
+
+    <h2>3. Methodology</h2>
+    <ul>
+      <li><strong>Label:</strong> <code>is_declining_label = (trend_direction == "down")</code>.</li>
+      <li><strong>Features:</strong> Explicit missingness flags (<code>has_position_data</code> for <code>avg_position == 0</code>, <code>has_word_count</code>), log-scaled volume (<code>log_impressions</code>, <code>log_clicks</code>, <code>log_sessions</code>), rate metrics (<code>ctr</code>, <code>engagement_rate</code>, <code>scroll_rate</code>), cleaned <code>avg_position</code>, <code>word_count</code>, and one-hot <code>content_type</code>.</li>
+      <li><strong>Baseline:</strong> A transparent Week-4 hand-rule score combining high impressions + low CTR, striking-distance rank (5–20), low engagement, and high visibility.</li>
+      <li><strong>Validation &amp; Leakage Checks:</strong> <code>GroupShuffleSplit(test_size=0.2, random_state=42)</code> grouped by <code>client_id</code> so no client's pages appear in both train and test, plus automated assertions verifying zero forbidden columns in the feature matrix.</li>
+    </ul>
+
+    <h2>4. Results (Model vs. Baseline)</h2>
+    <p>
+      Evaluated on the exact same held-out test clients, <code>HistGradientBoostingClassifier</code> outperforms both Logistic Regression and the Week-4 hand-rule baseline on ROC-AUC and Precision@100.
+    </p>
+    <figure>
+      <img src="img/chart1_model_vs_baseline.png" alt="Held-out client performance: Model vs. Hand-Rule Baseline" />
+      <figcaption><strong>Figure 1.</strong> Held-out client ROC-AUC and Precision@100 comparing the Week-4 hand-rule baseline, Logistic Regression, and HistGradientBoostingClassifier.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/chart2_split_audit.png" alt="Validation audit: Naive random split vs. Client holdout" />
+      <figcaption><strong>Figure 2.</strong> Naive random row splitting overstates generalization by leaking client-specific patterns; client-grouped splitting provides an honest evaluation.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/chart3_feature_signals.png" alt="Top standardized Logistic Regression signals" />
+      <figcaption><strong>Figure 3.</strong> Top standardized Logistic Regression coefficients showing which non-leaky search and engagement signals drive decline risk.</figcaption>
+    </figure>
+
+    <h2>5. Limitations &amp; Honest Framing</h2>
+    <ul>
+      <li><strong>Snapshot label:</strong> <code>is_declining_label</code> is defined from <code>trend_pct</code> within the same 90-day window rather than a separate future outcome window.</li>
+      <li><strong>Directional decision-support, not causal proof:</strong> The model ranks pages with observed co-occurring decline signals; it does not prove that refreshing a page causes a specific rank jump.</li>
+      <li><strong>Measurement caveats:</strong> <code>avg_position == 0</code> indicates missing rank data, and <code>scroll_rate</code> / <code>ai_traffic_pct</code> can exceed 100% due to differing measurement systems.</li>
+    </ul>
+
+    <h2>6. Ranked Recommendations (Action Playbook)</h2>
+    <ol>
+      <li><strong>Triage top-100 model-ranked pages weekly</strong> with human editorial review before scheduling rewrites.</li>
+      <li><strong>Pair model scores with transparent reason codes</strong> (e.g., high impressions + low CTR, striking-distance rank 5–20) so editors understand why a page was surfaced.</li>
+      <li><strong>Never auto-delete or auto-publish</strong> without human verification of search intent and seasonality.</li>
+    </ol>
+
+    <h2>7. Reproducibility</h2>
+    <p>
+      All code, notebooks, and outputs are publicly reproducible in the
+      <a href="https://github.com/2004kushsutar/ML-Engineer-Intern" target="_blank" rel="noopener">GitHub repository</a>:
+    </p>
+    <ul>
+      <li><a href="https://github.com/2004kushsutar/ML-Engineer-Intern/blob/main/work/notebooks/capstone.ipynb" target="_blank" rel="noopener">Capstone Notebook (<code>work/notebooks/capstone.ipynb</code>)</a></li>
+      <li><a href="https://github.com/2004kushsutar/ML-Engineer-Intern/tree/main/work/notebooks" target="_blank" rel="noopener">Weekly Notebooks (<code>w01</code>–<code>w07</code>)</a></li>
+    </ul>
+
+    <footer>
+      <strong>Acknowledgments &amp; Data Credit:</strong> Built on the FlyRank ML Internship dataset (<a href="https://flyrank.ai/" target="_blank" rel="noopener">https://flyrank.ai</a>).
+    </footer>
+  </main>
+</body>
+</html>
